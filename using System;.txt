@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+
+namespace AdmissionManagementSystem
+{
+    public class Course
+    {
+        public string CourseName { get; private set; }
+        public int TotalSeats { get; private set; }
+        public int EnrolledStudents { get; private set; }
+
+        public Course(string courseName, int totalSeats)
+        {
+            CourseName = courseName;
+            TotalSeats = totalSeats;
+            EnrolledStudents = 0;
+        }
+
+        public bool HasAvailableSeats()
+        {
+            return EnrolledStudents < TotalSeats;
+        }
+
+        public void IncrementEnrollment()
+        {
+            if (HasAvailableSeats())
+            {
+                EnrolledStudents++;
+            }
+        }
+    }
+
+    public class Student
+    {
+        private int _age;
+        private double _marksPercentage;
+
+        public string Name { get; private set; }
+        public string Email { get; private set; }
+
+        public int Age => _age;
+        public double MarksPercentage => _marksPercentage;
+        public bool IsAdmitted { get; set; }
+        public string ScholarshipTier { get; set; }
+
+        public Student(string name, int age, double marksPercentage, string email)
+        {
+            Name = name;
+            _age = age;
+            _marksPercentage = marksPercentage;
+            Email = email;
+            IsAdmitted = false;
+            ScholarshipTier = "None";
+        }
+    }
+
+    public class AdmissionManager
+    {
+        private const int MinAgeLimit = 17;
+        private const int MaxAgeLimit = 25;
+        private const double MinMarksRequired = 60.0;
+        private const double MaxMarksPossible = 100.0;
+
+        private const double EliteScholarshipThreshold = 90.0;
+        private const double MeritScholarshipThreshold = 75.0;
+        private const double StandardAdmissionFee = 50.0;
+
+        private List<string> _submittedApplications = new List<string>();
+
+        public bool ProcessAdmission(Student student, Course course, double feePaid)
+        {
+            Console.WriteLine($"\n--- Processing Application for: {student.Name} ---");
+
+            if (string.IsNullOrWhiteSpace(student.Name))
+            {
+                Console.WriteLine("[REJECTED] Validation Failure: Student name cannot be blank.");
+                return false;
+            }
+
+            if (!student.Email.Contains("@") || !student.Email.Contains("."))
+            {
+                Console.WriteLine("[REJECTED] Formatting Failure: Invalid email structure provided.");
+                return false;
+            }
+
+            if (_submittedApplications.Contains(student.Email.ToLower()))
+            {
+                Console.WriteLine($"[REJECTED] Duplicate Entry: An application already exists under {student.Email}. Multiple attempts are blocked.");
+                return false;
+            }
+
+            if (student.MarksPercentage < 0.0 || student.MarksPercentage > MaxMarksPossible)
+            {
+                Console.WriteLine($"[REJECTED] Data Integrity Error: Marks must range between 0% and {MaxMarksPossible}%. Input: {student.MarksPercentage}%");
+                return false;
+            }
+
+            if (student.Age < MinAgeLimit)
+            {
+                Console.WriteLine($"[REJECTED] Age Restriction: Applicant is underage ({student.Age} years old). Minimum required age is {MinAgeLimit}.");
+                return false;
+            }
+
+            if (student.Age > MaxAgeLimit)
+            {
+                Console.WriteLine($"[REJECTED] Age Restriction: Applicant exceeds maximum age limit ({student.Age} years old). Maximum allowed is {MaxAgeLimit}.");
+                return false;
+            }
+
+            if (student.MarksPercentage < MinMarksRequired)
+            {
+                Console.WriteLine($"[REJECTED] Academic Failure: Performance criteria not met. Marks: {student.MarksPercentage}%. Minimum required: {MinMarksRequired}%.");
+                return false;
+            }
+
+            double requiredFee = StandardAdmissionFee;
+
+            if (student.MarksPercentage >= EliteScholarshipThreshold)
+            {
+                student.ScholarshipTier = "Full Elite (100% Waiver)";
+                requiredFee = 0.0;
+                Console.WriteLine($"[SCHOLARSHIP STATUS] {student.ScholarshipTier} Granted! Required base fee set to $0.");
+            }
+            else if (student.MarksPercentage >= MeritScholarshipThreshold)
+            {
+                student.ScholarshipTier = "Partial Merit (50% Discount)";
+                requiredFee = StandardAdmissionFee * 0.5;
+                Console.WriteLine($"[SCHOLARSHIP STATUS] {student.ScholarshipTier} Granted! Required base fee set to ${requiredFee}.");
+            }
+
+            if (feePaid < requiredFee)
+            {
+                Console.WriteLine($"[REJECTED] Financial Limitation: Deficit balance. Deposited: ${feePaid}. Required processing cost: ${requiredFee}.");
+                return false;
+            }
+
+            if (!course.HasAvailableSeats())
+            {
+                Console.WriteLine($"[REJECTED] Capacity Limitation: Selection cap reached. {course.CourseName} has no remaining vacancies.");
+                return false;
+            }
+
+            _submittedApplications.Add(student.Email.ToLower());
+            student.IsAdmitted = true;
+            course.IncrementEnrollment();
+
+            Console.WriteLine($"[SUCCESS] Criteria cleared! {student.Name} is formally registered for {course.CourseName}.");
+
+            if (feePaid > requiredFee)
+            {
+                double refundAmount = feePaid - requiredFee;
+                Console.WriteLine($"[NOTICE] Overpayment Detected. A refund processing order of ${refundAmount} has been issued to the applicant.");
+            }
+
+            return true;
+        }
+    }
+
+    class Program
+    {
+        static void Main(string[] args)
+        {
+            Course mechanicalEngineering = new Course("Mechanical Engineering", 2);
+            AdmissionManager admissionOffice = new AdmissionManager();
+
+            Console.WriteLine("=== Academic Portal Enrollment System ===");
+            Console.WriteLine($"Course: {mechanicalEngineering.CourseName} | Available Seats: {mechanicalEngineering.TotalSeats}");
+
+            while (true)
+            {
+                Console.WriteLine("\n--- Enter Candidate Profile Details ---");
+
+                Console.Write("Enter Full Name: ");
+                string name = Console.ReadLine();
+
+                int age;
+                while (true)
+                {
+                    Console.Write("Enter Age: ");
+                    if (int.TryParse(Console.ReadLine(), out age)) break;
+                    Console.WriteLine("[ERROR] Numerical error. Input a clean integer representation for age.");
+                }
+
+                double marks;
+                while (true)
+                {
+                    Console.Write("Enter High School Marks Percentage (0 - 100): ");
+                    if (double.TryParse(Console.ReadLine(), out marks)) break;
+                    Console.WriteLine("[ERROR] Numeric conversion error. Input a decimal value for marks.");
+                }
+
+                Console.Write("Enter Institutional Email Address: ");
+                string email = Console.ReadLine();
+
+                double feePaid;
+                while (true)
+                {
+                    Console.Write("Enter Balance Fee Remittance ($): ");
+                    if (double.TryParse(Console.ReadLine(), out feePaid)) break;
+                    Console.WriteLine("[ERROR] Processing error. Provide valid transactional payment details.");
+                }
+
+                Student newApplicant = new Student(name, age, marks, email);
+                admissionOffice.ProcessAdmission(newApplicant, mechanicalEngineering, feePaid);
+
+                Console.WriteLine($"\nRemaining Unit Vacancies: {mechanicalEngineering.TotalSeats - mechanicalEngineering.EnrolledStudents}");
+
+                Console.Write("\nInitialize new application processing loop? (yes/no): ");
+                string continuousExecutionPrompt = Console.ReadLine().Trim().ToLower();
+                if (continuousExecutionPrompt != "yes")
+                {
+                    break;
+                }
+            }
+
+            Console.WriteLine("\nAdmission processing lifecycle finalized. System halted.");
+            Console.ReadLine();
+        }
+    }
+}
